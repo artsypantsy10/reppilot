@@ -1,7 +1,7 @@
 // Service Worker: macht die App offline-fähig.
 // Bei jeder Änderung VERSION erhöhen (und APP_VERSION in js/version.js),
 // damit iPhones die neuen Dateien laden.
-const VERSION = '0.5.0';
+const VERSION = '0.6.0';
 const CACHE = `reppilot-${VERSION}`;
 
 const ASSETS = [

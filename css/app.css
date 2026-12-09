@@ -978,3 +978,63 @@ input[type='date'] { width: 100%; min-height: var(--tap); padding: 12px 14px; bo
 .mf-bar i { display: block; height: 100%; border-radius: 5px; }
 .mf-row-val { text-align: right; font-family: var(--display); font-weight: 800; font-variant-numeric: tabular-nums; }
 .tiny { font-size: 12.5px; line-height: 1.4; }
+
+/* =========================================================
+   Übersichtlicher (0.6): weniger Karten, klare Abschnitte
+   ========================================================= */
+.page-head { min-height: 52px; }
+.section-title { font-size: 18px; margin: 20px 4px 8px; }
+.section-title.first { margin-top: 4px; }
+.card-title { font-size: 17px; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; }
+
+/* Plan: eine Wochen-Karte statt sieben Tageskarten */
+.week-card { display: flex; flex-direction: column; gap: 12px; padding: 10px 12px 12px; }
+.wk-head { display: flex; align-items: center; justify-content: space-between; }
+.wk-label-btn { flex: 1; border: 0; background: transparent; color: var(--text); padding: 4px; }
+.wk-label { display: flex; flex-direction: column; align-items: center; line-height: 1.2; }
+.wk-label strong { font-family: var(--display); font-size: 18px; }
+.wk-label span { font-size: 13px; color: var(--text-2); }
+.week-card .week-strip { margin: 0; gap: 4px; }
+.strip-day { background: transparent; border-color: transparent; padding: 6px 0; }
+.strip-day.selected { background: var(--surface-2); border-color: var(--border); }
+.day-panel { display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid var(--border); }
+.day-title { display: flex; align-items: baseline; gap: 8px; padding: 0 4px; }
+.day-title strong { font-size: 17px; }
+.day-panel .plan-entry { margin-top: 0; }
+.day-panel .rest-day { padding: 4px 4px 0; }
+.add-day { align-self: flex-start; padding-left: 4px; }
+
+/* Plan: kompakte Muskel-Zeile */
+.muscle-mini { width: 100%; display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 10px 8px 10px 6px; text-align: left; color: var(--text); }
+.mini-fig { width: 112px; flex: none; }
+.mini-fig .muscle-figure { width: 112px; }
+.mini-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--text-2); }
+.mini-text strong { font-size: 17px; color: var(--text); margin-bottom: 2px; }
+.mini-text b { color: var(--text); font-weight: 700; }
+.mini-chev { color: var(--text-2); }
+
+/* Statistik: Abschnitte */
+.section-tabs { margin-bottom: 12px; }
+.section { display: flex; flex-direction: column; gap: 12px; }
+.section > .muscle-card, .section > .chart-card { margin-top: 0; }
+.period-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.small-seg { padding: 3px; }
+.small-seg .seg { min-height: 38px; padding: 0 12px; font-size: 15px; }
+.period-nav { display: flex; align-items: center; }
+.period-nav .icon-btn { width: 40px; height: 40px; }
+.period-label { display: flex; flex-direction: column; align-items: center; min-width: 96px; line-height: 1.2; }
+.period-label strong { font-size: 15px; }
+.period-label span { font-size: 12px; color: var(--text-2); }
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.kpi { display: flex; flex-direction: column; gap: 1px; padding: 10px 8px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); min-width: 0; }
+.kpi strong { font-family: var(--display); font-size: 19px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.kpi span { font-size: 12px; color: var(--text-2); }
+.kpi .delta { font-style: normal; font-size: 12px; font-weight: 700; color: var(--text-2); }
+.kpi .delta.up { color: var(--accent); }
+.mf-more summary { min-height: 40px; display: flex; align-items: center; font-weight: 700; color: var(--accent); cursor: pointer; list-style: none; }
+.mf-more summary::-webkit-details-marker { display: none; }
+.mf-more summary::after { content: '›'; margin-left: 6px; transition: transform 150ms; }
+.mf-more[open] summary::after { transform: rotate(90deg); }
+.best-vals { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 14px; color: var(--text-2); }
+.best-vals b { color: var(--accent); font-weight: 800; }
+.muscle-card .tiny { margin-top: -2px; }

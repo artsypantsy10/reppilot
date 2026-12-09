@@ -1,5 +1,5 @@
 // Karte „Muskeln“: Körperfigur, Legende, Details zur angetippten Gruppe, Rangliste.
-import { h, cls } from '../ui.js';
+import { h, cls, icon } from '../ui.js';
 import { muscleFigure } from '../muscleMap.js';
 import { muscleLoad, levelFor, LEVELS, MAP_GROUPS, fmtSets } from '../muscles.js';
 
@@ -55,6 +55,24 @@ export function muscleCard({ sessions, exMap, weeks = 1, title = 'Muskeln diese 
     figWrap,
     legend,
     compact ? null : detail,
-    list,
+    list ? h('details', { class: 'mf-more' }, h('summary', null, 'Alle Muskelgruppen'), list) : null,
     compact ? null : h('p', { class: 'muted tiny' }, 'Hauptmuskel = 1 Satz, mitbeanspruchte Muskeln = ½ Satz. Richtwert für Muskelaufbau: etwa 10–20 Sätze pro Muskel und Woche.'));
+}
+
+/** Kompakte Zeile: kleine Figur + wichtigste Infos. Antippen öffnet die Statistik. */
+export function muscleMini({ sessions, exMap, onOpen }) {
+  const load = muscleLoad(sessions, exMap);
+  const levels = new Map(MAP_GROUPS.map((g) => [g, levelFor(load.get(g).sets)]));
+  const ranked = [...MAP_GROUPS].sort((a, b) => load.get(b).sets - load.get(a).sets);
+  const top = ranked.filter((g) => load.get(g).sets > 0).slice(0, 3);
+  const open = MAP_GROUPS.filter((g) => !load.get(g).sets);
+  return h('button', { class: 'card muscle-mini', onclick: onOpen, 'aria-label': 'Muskeln diese Woche – Details öffnen' },
+    h('div', { class: 'mini-fig' }, muscleFigure({ levels, labels: false })),
+    h('div', { class: 'mini-text' },
+      h('strong', null, 'Muskeln diese Woche'),
+      top.length
+        ? [h('span', null, h('b', null, 'Meiste Sätze: '), top.join(', ')),
+           open.length ? h('span', null, h('b', null, 'Noch offen: '), open.length > 4 ? `${open.slice(0, 4).join(', ')} …` : open.join(', ')) : h('span', null, 'Alle Gruppen trainiert')]
+        : h('span', null, 'Noch kein Training diese Woche')),
+    h('span', { class: 'mini-chev' }, icon('chevronRight')));
 }
