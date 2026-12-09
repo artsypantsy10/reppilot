@@ -1,6 +1,6 @@
 # RepPilot – Workout-App fürs iPhone (PWA)
 
-Stand: **Schritt 4 von 4** – Übungsbibliothek, Workout-Planung, Workout-Modus, Kamera-Rep-Tracking und Statistiken
+Stand: **Version 0.5** (alle 4 Schritte + neues Design und Muskel-Figur) – Übungsbibliothek, Workout-Planung, Workout-Modus, Kamera-Rep-Tracking und Statistiken
 
 ## Tech-Stack (und warum)
 
@@ -37,6 +37,8 @@ reppilot/
     │   ├── repCounter.js   Zustandsmaschine mit Hysterese
     │   ├── calibration.js  Kalibrierung (Schwellwerte aus 3 Wiederholungen)
     │   └── tracker.js      Kamera, Skelett-Overlay, Anzeige, Ansagen
+    ├── muscles.js          Muskelbelastung (Sätze pro Muskelgruppe, Stufen)
+    ├── muscleMap.js        SVG-Körperfigur vorne/hinten
     ├── stats.js            Kennzahlen, 1RM, Rekorde, Wochen/Monate, Streak
     ├── charts.js           SVG-Diagramme (Linie, Säulen) mit Tipp-Tooltip
     ├── csv.js              CSV-Export (Excel-tauglich)
@@ -56,6 +58,7 @@ reppilot/
         ├── cameraTest.js   Kamera testen & kalibrieren
         ├── poseSettings.js Kamera-Einstellungen im Übungs-Editor
         ├── statsView.js    Statistik-Tab
+        ├── muscleCard.js   Karte „Muskeln diese Woche“
         ├── exerciseStats.js Verlauf + Rekorde einer Übung
         ├── sessionDetail.js ein abgeschlossenes Training
         ├── body.js         Körpergewicht & Maße
@@ -275,6 +278,15 @@ Die App misst alle Gelenke gleichzeitig und nimmt das mit der größten Bewegung
 - **Export (Mehr → Daten):** Trainingsverlauf als CSV (eine Zeile pro Satz), Körperdaten als CSV,
   vollständige Sicherung als JSON. CSV nutzt Semikolon und Dezimalkomma, damit Excel/Numbers
   sie auf deutschen Geräten direkt richtig öffnen.
+
+### Muskel-Figur
+Vorder- und Rückansicht mit 10 Muskelgruppen (Brust, Schultern, Bizeps, Trizeps, Unterarme, Bauch,
+Rücken, Gesäß, Beine, Waden). Gezählt werden erledigte Sätze der Woche:
+Hauptmuskel = 1 Satz, mitbeanspruchte Muskeln = ½ Satz, „Ganzkörper“ = ¼ Satz für jede Gruppe.
+Farbstufen: 0 · 1–3 · 4–7 · 8–11 · 12+ Sätze (im Monatsmodus als Durchschnitt pro Woche).
+Mitbeanspruchte Muskeln lassen sich im Übungs-Editor festlegen; für die Standardübungen sind sie
+vorbelegt (`DEFAULT_SECONDARY` in `js/muscles.js`). Kompakt im Plan, ausführlich in der Statistik
+mit Antippen einzelner Muskeln und Rangliste.
 
 ### Checkliste Schritt 4
 - [ ] Zwei Trainings speichern, beim zweiten mehr Gewicht → „Neuer Rekord!“ in der Pause

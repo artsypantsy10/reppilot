@@ -1,2 +1,2 @@
 // Bei jeder Änderung erhöhen – zusammen mit VERSION in sw.js.
-export const APP_VERSION = '0.4.0';
+export const APP_VERSION = '0.5.0';

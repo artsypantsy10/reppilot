@@ -1,7 +1,7 @@
 // Service Worker: macht die App offline-fähig.
 // Bei jeder Änderung VERSION erhöhen (und APP_VERSION in js/version.js),
 // damit iPhones die neuen Dateien laden.
-const VERSION = '0.4.0';
+const VERSION = '0.5.0';
 const CACHE = `reppilot-${VERSION}`;
 
 const ASSETS = [
@@ -23,6 +23,8 @@ const ASSETS = [
   'js/training.js',
   'js/db.js',
   'js/models.js',
+  'js/muscleMap.js',
+  'js/muscles.js',
   'js/pose/calibration.js',
   'js/pose/landmarker.js',
   'js/pose/metrics.js',
@@ -42,6 +44,7 @@ const ASSETS = [
   'js/views/exerciseStats.js',
   'js/views/exercises.js',
   'js/views/more.js',
+  'js/views/muscleCard.js',
   'js/views/notFound.js',
   'js/views/pickers.js',
   'js/views/plan.js',

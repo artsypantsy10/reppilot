@@ -7,6 +7,13 @@ import { doneSessions, computeRecords, summarize, sessionsBetween, buckets, week
 import { barChart } from '../charts.js';
 import { fmtInt, fmtKg, fmtHours, fmtDay } from '../format.js';
 import { formatRecordValue } from './exerciseStats.js';
+import { muscleCard } from './muscleCard.js';
+
+/** Von außen (z. B. Plan) die aktuelle Woche öffnen */
+export function showCurrentWeek() {
+  mode = 'week';
+  offset = 0;
+}
 
 let mode = 'week';
 let offset = 0;
@@ -15,6 +22,7 @@ let showAll = false;
 export async function statsView() {
   const sessions = await doneSessions();
   const body = (await db.getAll('bodyMetrics')).sort((a, b) => b.date.localeCompare(a.date));
+  const exMap = new Map((await db.getAll('exercises', { includeDeleted: true })).map((e) => [e.id, e]));
   const now = new Date();
 
   const periodEl = h('div');
@@ -63,6 +71,12 @@ export async function statsView() {
         tile('Volumen', fmtKg(cur.volume), delta(cur.volume, prev.volume, fmtKg)),
         tile('Trainingszeit', fmtHours(cur.seconds)),
         tile('Sätze', fmtInt(cur.sets))),
+      muscleCard({
+        sessions: sessionsBetween(sessions, r.from, r.to),
+        exMap,
+        weeks: mode === 'week' ? 1 : (r.to - r.from) / (7 * 86400000),
+        title: mode === 'week' ? (offset === 0 ? 'Muskeln diese Woche' : 'Muskeln in dieser Woche') : 'Muskeln (Ø pro Woche)',
+      }),
       h('section', { class: 'card chart-card' },
         h('h2', null, `Trainings pro ${mode === 'week' ? 'Woche (KW)' : 'Monat'}`),
         barChart(series, { ariaLabel: 'Trainings pro Zeitraum', format: fmtInt }))

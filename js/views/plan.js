@@ -3,11 +3,15 @@ import { h, icon, pageHead, choose, toast, cls } from '../ui.js';
 import * as db from '../db.js';
 import { newPlanEntry, workoutSummary } from '../models.js';
 import { navigate } from '../router.js';
-import { toISODate, fromISODate, addDays, startOfWeek, weekdayIndex, isoWeek, WEEKDAYS, formatDate } from '../util.js';
+import { toISODate, fromISODate, addDays, startOfWeek, weekdayIndex, isoWeek, WEEKDAYS, WEEKDAYS_SHORT, formatDate } from '../util.js';
 import { pickWorkout } from './pickers.js';
 import { createWorkout } from './workouts.js';
 import { startTraining } from '../startTraining.js';
 import { donePlanKeys } from '../training.js';
+import { doneSessions, sessionsBetween } from '../stats.js';
+import { muscleCard } from './muscleCard.js';
+import { showCurrentWeek } from './statsView.js';
+import { fmtDayLong } from '../format.js';
 
 let weekStart = startOfWeek(new Date()); // bleibt beim Tab-Wechsel erhalten
 
@@ -39,6 +43,8 @@ export async function planView() {
     );
     todayBtn.hidden = toISODate(weekStart) === toISODate(startOfWeek(new Date()));
 
+    renderHero(entries, wMap, doneKeys);
+    renderStrip(entries, wMap, doneKeys);
     daysEl.replaceChildren(
       ...WEEKDAYS.map((wdName, i) => {
         const d = addDays(weekStart, i);
@@ -48,7 +54,7 @@ export async function planView() {
         const isPast = iso < todayIso;
         return h(
           'section',
-          { class: cls('card day', isToday && 'today', isPast && 'past'), 'aria-label': `${wdName}, ${formatDate(d, { day: 'numeric', month: 'long' })}` },
+          { class: cls('card day', isToday && 'today', isPast && 'past'), id: `day-${iso}`, 'aria-label': `${wdName}, ${formatDate(d, { day: 'numeric', month: 'long' })}` },
           h(
             'div',
             { class: 'day-head' },
@@ -76,6 +82,56 @@ export async function planView() {
         );
       })
     );
+  }
+
+  // ---------- „Heute“-Karte ----------
+  const heroEl = h('div');
+  function renderHero(entries, wMap, doneKeys) {
+    const today = entriesForDay(entries, todayIso).filter((e) => wMap.has(e.workoutId));
+    const wd = WEEKDAYS[weekdayIndex(new Date())];
+    heroEl.replaceChildren(h('section', { class: 'hero' },
+      h('div', { class: 'hero-label' }, 'Heute'),
+      today.length
+        ? today.map((e) => {
+            const w = wMap.get(e.workoutId);
+            const done = doneKeys.has(`${e.id}|${todayIso}`);
+            return h('div', { class: 'hero-workout' },
+              h('div', { class: 'hero-text' }, h('h2', null, w.name), h('p', null, done ? h('span', { class: 'done-badge' }, icon('check', 18), 'Erledigt · ') : null, workoutSummary(w, exMap))),
+              h('button', { class: cls('btn btn-lg hero-start', done ? 'btn-secondary' : 'btn-primary'), onclick: () => startTraining(w.id, { entryId: e.id, date: todayIso }) }, icon('play', 22), done ? 'Nochmal' : 'Starten'));
+          })
+        : [
+            h('div', { class: 'hero-text' }, h('h2', null, 'Ruhetag'), h('p', null, `Für ${wd} ist nichts geplant. Erholung gehört dazu – oder du trainierst spontan.`)),
+            h('div', { class: 'hero-actions' },
+              h('button', { class: 'btn btn-primary', onclick: quickStart }, icon('play', 20), 'Training starten'),
+              h('button', { class: 'btn btn-secondary', onclick: () => addEntry(todayIso, wd) }, icon('plus', 20), 'Einplanen')),
+          ]));
+  }
+
+  async function quickStart() {
+    const r = await pickWorkout({ withRepeat: false });
+    if (!r) return;
+    if (r === 'create') {
+      const w = await createWorkout();
+      return navigate(`/workouts/${w.id}?new=1`);
+    }
+    startTraining(r.workoutId);
+  }
+
+  // ---------- Wochenleiste ----------
+  const stripEl = h('div', { class: 'week-strip', role: 'list' });
+  function renderStrip(entries, wMap, doneKeys) {
+    stripEl.replaceChildren(...WEEKDAYS_SHORT.map((wd, i) => {
+      const d = addDays(weekStart, i);
+      const iso = toISODate(d);
+      const es = entriesForDay(entries, iso).filter((e) => wMap.has(e.workoutId));
+      const done = es.length && es.every((e) => doneKeys.has(`${e.id}|${iso}`));
+      return h('button', {
+        class: cls('strip-day', iso === todayIso && 'today', es.length && 'planned', done && 'done'),
+        role: 'listitem',
+        'aria-label': `${WEEKDAYS[i]} ${formatDate(d, { day: 'numeric', month: 'long' })}${es.length ? `, ${es.length} geplant` : ''}${done ? ', erledigt' : ''}`,
+        onclick: () => document.getElementById(`day-${iso}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }),
+      }, h('span', { class: 'strip-wd' }, wd), h('span', { class: 'strip-num' }, done ? icon('check', 16) : d.getDate()), h('i', { class: 'strip-dot' }));
+    }));
   }
 
   async function addEntry(iso, wdName) {
@@ -125,6 +181,19 @@ export async function planView() {
   );
 
   await render();
-  const el = h('div', { class: 'page' }, pageHead('Wochenplan', { actions: [todayBtn] }), nav, daysEl);
+  // Muskeln dieser Woche (kompakt) → Details in der Statistik
+  const exAll = new Map((await db.getAll('exercises', { includeDeleted: true })).map((e) => [e.id, e]));
+  const weekFrom = startOfWeek(new Date());
+  const thisWeek = sessionsBetween(await doneSessions(), weekFrom, addDays(weekFrom, 7));
+  const muscles = muscleCard({ sessions: thisWeek, exMap: exAll, compact: true, onOpen: () => { showCurrentWeek(); navigate('/stats'); } });
+
+  const el = h('div', { class: 'page' },
+    pageHead('Training', { sub: fmtDayLong(new Date()) }),
+    heroEl,
+    muscles,
+    h('div', { class: 'plan-head' }, h('h2', { class: 'section-title' }, 'Wochenplan'), todayBtn),
+    nav,
+    stripEl,
+    daysEl);
   return { el, tab: 'plan', title: 'Wochenplan' };
 }

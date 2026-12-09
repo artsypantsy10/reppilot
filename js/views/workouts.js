@@ -32,14 +32,17 @@ export async function workoutsView() {
         ? workouts.map((w) =>
             h(
               'div',
-              { class: 'row row-split' },
+              { class: 'card workout-card' },
               h(
                 'button',
-                { class: 'row-main row-tap', onclick: () => navigate(`/workouts/${w.id}`) },
+                { class: 'workout-card-main', onclick: () => navigate(`/workouts/${w.id}`) },
                 h('div', { class: 'row-title' }, w.name),
-                h('div', { class: 'row-sub' }, workoutSummary(w, exMap))
+                h('div', { class: 'row-sub' }, workoutSummary(w, exMap)),
+                h('div', { class: 'tags' }, [...new Set((w.items || []).map((it) => exMap.get(it.exerciseId)?.muscleGroup).filter(Boolean))].slice(0, 5).map((m) => h('span', { class: 'tag' }, m)))
               ),
-              h('button', { class: 'icon-btn', 'aria-label': `Aktionen für ${w.name}`, onclick: () => actions(w) }, icon('more'))
+              h('div', { class: 'workout-card-actions' },
+                h('button', { class: 'icon-btn', 'aria-label': `Aktionen für ${w.name}`, onclick: () => actions(w) }, icon('more')),
+                (w.items || []).length ? h('button', { class: 'icon-btn play-btn big-play', 'aria-label': `${w.name} starten`, onclick: () => startTraining(w.id) }, icon('play', 26)) : null)
             )
           )
         : [

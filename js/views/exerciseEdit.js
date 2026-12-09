@@ -4,6 +4,7 @@ import * as db from '../db.js';
 import { MUSCLE_GROUPS, EQUIPMENT, TRACKING_TYPES, newExercise } from '../models.js';
 import { back, navigate } from '../router.js';
 import { poseSettings } from './poseSettings.js';
+import { MAP_GROUPS, secondaryOf } from '../muscles.js';
 import { resizeImage, setHandoff } from '../util.js';
 import { notFoundView } from './notFound.js';
 
@@ -21,7 +22,21 @@ export async function exerciseEditView({ id }, query) {
   desc.value = ex.description || '';
   const notes = autoGrow(h('textarea', { rows: '2', placeholder: 'Eigene Hinweise, z. B. „Griff eng“' }));
   notes.value = ex.notes || '';
-  const muscle = selectEl(MUSCLE_GROUPS, ex.muscleGroup, null, () => {});
+  const muscle = selectEl(MUSCLE_GROUPS, ex.muscleGroup, null, () => renderSecondary());
+
+  // Mitbeanspruchte Muskeln (zählen in der Muskel-Figur als ½ Satz)
+  let secondary = [...secondaryOf(ex)];
+  const secWrap = h('div', { class: 'tags tags-select', role: 'group', 'aria-label': 'Mitbeanspruchte Muskeln' });
+  function renderSecondary() {
+    secWrap.replaceChildren(...MAP_GROUPS.filter((g) => g !== muscle.value).map((g) => {
+      const on = secondary.includes(g);
+      return h('button', {
+        type: 'button', class: cls('tag tag-toggle', on && 'on'), 'aria-pressed': String(on),
+        onclick: () => { secondary = on ? secondary.filter((x) => x !== g) : [...secondary, g]; renderSecondary(); },
+      }, on ? icon('check', 16) : null, g);
+    }));
+  }
+  renderSecondary();
   const equip = selectEl(EQUIPMENT, ex.equipment, null, () => {});
 
   // Art der Messung als große Auswahlkacheln
@@ -103,6 +118,7 @@ export async function exerciseEditView({ id }, query) {
       description: desc.value.trim(),
       notes: notes.value.trim(),
       muscleGroup: muscle.value,
+      secondaryMuscles: secondary.filter((g) => g !== muscle.value),
       equipment: equip.value,
       trackingType,
       image,
@@ -137,6 +153,7 @@ export async function exerciseEditView({ id }, query) {
     { class: 'form', onsubmit: (e) => { e.preventDefault(); save(); } },
     field('Name', name),
     field('Muskelgruppe', muscle),
+    h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Mitbeanspruchte Muskeln'), secWrap, h('span', { class: 'field-hint' }, 'Zählen in der Muskel-Figur als halber Satz.')),
     field('Equipment', equip),
     h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Art der Messung'), ttWrap),
     h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Kamera-Zählung'), poseUI.el),
