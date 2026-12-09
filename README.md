@@ -1,6 +1,6 @@
 # RepPilot – Workout-App fürs iPhone (PWA)
 
-Stand: **Schritt 3 von 4** – Übungsbibliothek, Workout-Planung, Workout-Modus und Kamera-Rep-Tracking
+Stand: **Schritt 4 von 4** – Übungsbibliothek, Workout-Planung, Workout-Modus, Kamera-Rep-Tracking und Statistiken
 
 ## Tech-Stack (und warum)
 
@@ -37,6 +37,10 @@ reppilot/
     │   ├── repCounter.js   Zustandsmaschine mit Hysterese
     │   ├── calibration.js  Kalibrierung (Schwellwerte aus 3 Wiederholungen)
     │   └── tracker.js      Kamera, Skelett-Overlay, Anzeige, Ansagen
+    ├── stats.js            Kennzahlen, 1RM, Rekorde, Wochen/Monate, Streak
+    ├── charts.js           SVG-Diagramme (Linie, Säulen) mit Tipp-Tooltip
+    ├── csv.js              CSV-Export (Excel-tauglich)
+    ├── format.js           deutsche Zahlen-/Datumsformate
     ├── training.js         Trainings-Logik: Session, Ablauf, Supersatz-Runden, Statistik
     ├── startTraining.js    Training starten / laufendes fortsetzen
     ├── device.js           Ton, Sprachausgabe, Vibration, Bildschirm anlassen
@@ -51,7 +55,11 @@ reppilot/
         ├── train.js        Workout-Modus (Satz, Pause, Übersicht, Zusammenfassung)
         ├── cameraTest.js   Kamera testen & kalibrieren
         ├── poseSettings.js Kamera-Einstellungen im Übungs-Editor
-        ├── more.js         Einstellungen, Backup
+        ├── statsView.js    Statistik-Tab
+        ├── exerciseStats.js Verlauf + Rekorde einer Übung
+        ├── sessionDetail.js ein abgeschlossenes Training
+        ├── body.js         Körpergewicht & Maße
+        ├── more.js         Einstellungen, Backup, Export
         └── notFound.js
 ```
 
@@ -68,16 +76,16 @@ genau diese Regel schon heute.
 | `workouts` | name, notes, items[] → { exerciseId, supersetGroup, restSec, sets[] → { reps, weight, duration, distance } } | 1 |
 | `plan` | workoutId, date, repeatWeekly, skipDates[], untilDate | 1 |
 | `sessions` | Trainingseinheit: workoutId, workoutName, status (active/done), startedAt, endedAt, notes, plan {entryId, date}, current (aktueller Satz), rest {endsAt, total}, items[] → Kopie der Workout-Übungen mit sets[] → { target, actual, done, skipped, completedAt, source } | 2 |
-| `records` | Persönliche Rekorde: exerciseId, type (max. Gewicht, max. Wdh., Volumen, geschätztes 1RM), value, sessionId | 4 |
-| `bodyMetrics` | Körpergewicht und -maße pro Datum | 4 |
+| `records` | Aktueller Bestwert je Übung und Rekordart, ID = `exerciseId:typ` (maxWeight, e1rm, volume, maxReps, totalReps, maxDuration, maxDistance), value, sessionId, achievedAt. Ist ein Zwischenspeicher: wird nach jedem Training, Löschen und Import aus den Trainings neu berechnet | 4 |
+| `bodyMetrics` | date, weight, chest, waist, hips, arm, thigh (ein Eintrag pro Tag) | 4 |
 | `settings` | Schlüssel/Wert (Theme, …) | 1 |
 
 Alle Stores sind schon angelegt, spätere Schritte brauchen also keinen Daten-Umbau.
 
 ## Navigation
 
-Tab-Leiste: **Plan** · **Workouts** · **Übungen** · **Mehr**
-(in Schritt 4 kommt **Verlauf/Statistik** dazu; der Workout-Modus startet ab Schritt 2 aus dem Plan bzw. Workout).
+Tab-Leiste: **Plan** · **Workouts** · **Statistik** · **Übungen** · **Mehr**.
+Vollbild ohne Tab-Leiste: Workout-Modus (`#/train/…`) und Kamera-Test (`#/camera/…`).
 
 ## Starten
 
@@ -245,6 +253,36 @@ Die App misst alle Gelenke gleichzeitig und nimmt das mit der größten Bewegung
 - [ ] Training: Kamera einschalten → Satz beenden → Zahl korrigieren → Satz erledigt
 - [ ] Eigene Übung mit „Automatisch erkennen“ anlegen und kalibrieren
 
+
+## Statistik (Schritt 4)
+
+- **Woche / Monat:** Trainings, Volumen, Trainingszeit, Sätze – jeweils mit Vergleich zum
+  vorherigen Zeitraum; mit ‹ › zurückblättern. Säulendiagramm der letzten 12 Wochen bzw. Monate
+  (Säule antippen zeigt Details).
+- **Streak:** Wochen in Folge mit mindestens einem Training. Die laufende Woche bricht die Serie nicht.
+- **Persönliche Rekorde** werden automatisch erkannt:
+  - *während des Trainings* direkt nach dem Satz (Hinweis + Banner in der Pause + Pokal am Satz),
+  - *in der Zusammenfassung* inklusive Rekorden pro Einheit (Volumen, Wdh. gesamt),
+  - im Statistik-Tab („Neueste Rekorde“) und als hervorgehobene Punkte im Diagramm.
+  Das allererste Training einer Übung zählt nicht als Rekord (es gibt noch keinen Vergleich).
+- **Pro Übung:** Diagramm für geschätztes 1RM, Gewicht, Volumen, Wiederholungen (bzw. Zeit/Distanz),
+  Rekord-Kacheln und Liste aller Trainings. Antippen/Ziehen über dem Diagramm zeigt Datum und Wert.
+- **Geschätztes 1RM** nach Epley: Gewicht × (1 + Wdh./30), nur Sätze bis 12 Wiederholungen.
+  **Volumen** = Σ Gewicht × Wiederholungen.
+- **Trainingsverlauf:** jede Einheit mit Sätzen, Kamera-Symbol bei per Kamera gezählten Sätzen,
+  Notiz bearbeitbar, löschbar (Rekorde werden dann neu berechnet).
+- **Körperdaten:** Gewicht und optional Brust, Taille, Hüfte, Oberarm, Oberschenkel – mit Diagramm.
+- **Export (Mehr → Daten):** Trainingsverlauf als CSV (eine Zeile pro Satz), Körperdaten als CSV,
+  vollständige Sicherung als JSON. CSV nutzt Semikolon und Dezimalkomma, damit Excel/Numbers
+  sie auf deutschen Geräten direkt richtig öffnen.
+
+### Checkliste Schritt 4
+- [ ] Zwei Trainings speichern, beim zweiten mehr Gewicht → „Neuer Rekord!“ in der Pause
+- [ ] Statistik → Übung → zwischen 1RM / Gewicht / Volumen wechseln, Diagramm antippen
+- [ ] Training im Verlauf öffnen, Notiz ändern, löschen → Rekorde passen sich an
+- [ ] Körpergewicht eintragen, gleichen Tag erneut speichern → Eintrag wird aktualisiert
+- [ ] Mehr → Trainingsverlauf als CSV → in „Dateien“ sichern und in Numbers öffnen
+
 ## Bekannte Grenzen
 - Safari kann Website-Daten löschen, wenn die Seite lange nicht genutzt wird. Als
   Home-Bildschirm-App ist der Speicher deutlich besser geschützt – trotzdem
@@ -259,5 +297,7 @@ Die App misst alle Gelenke gleichzeitig und nimmt das mit der größten Bewegung
   Darum ist „Bildschirm anlassen“ standardmäßig an (benötigt iOS 16.4 oder neuer).
   Echte Hintergrund-Benachrichtigungen bräuchten einen Push-Server.
 
-## Nächste Schritte
-4. Verlauf, Diagramme, Rekorde, Körperdaten, CSV/JSON-Export
+## Ideen für später
+- Cloud-Sync (Datenmodell ist vorbereitet: UUIDs, updatedAt, Soft-Delete, Zusammenführen nach „neuer gewinnt“)
+- Apple Health (nur mit nativer App möglich)
+- Gewichtsvorschläge für Progression

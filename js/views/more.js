@@ -5,6 +5,8 @@ import { restoreBuiltins } from '../seed.js';
 import { applyTheme } from '../theme.js';
 import { APP_VERSION } from '../version.js';
 import { getTrainingSettings, setTrainingSetting } from '../training.js';
+import { trainingCsv, bodyCsv } from '../csv.js';
+import { rebuildRecords } from '../stats.js';
 import { unlockAudio, endSignal, speak, wakeLockSupported } from '../device.js';
 
 async function shareOrDownload(blob, filename) {
@@ -93,12 +95,23 @@ export async function moreView() {
         const json = JSON.parse(await f.text());
         if (!(await confirmDialog('Backup importieren?', 'Die Sicherung wird mit deinen Daten zusammengeführt. Bei gleichen Einträgen gewinnt die neuere Version.', { confirm: 'Importieren' }))) return;
         const s = await db.importAll(json);
+        await rebuildRecords();
         toast(`Import fertig: ${s.added} neu, ${s.updated} aktualisiert`);
       } catch (err) {
         toast(err instanceof SyntaxError ? 'Die Datei ist kein gültiges JSON.' : err.message);
       }
     },
   });
+
+  async function exportCsv(kind) {
+    try {
+      const text = kind === 'body' ? await bodyCsv() : await trainingCsv();
+      const date = new Date().toISOString().slice(0, 10);
+      await shareOrDownload(new Blob([text], { type: 'text/csv;charset=utf-8' }), `RepPilot-${kind === 'body' ? 'Koerperdaten' : 'Training'}-${date}.csv`);
+    } catch (err) {
+      toast(`Export fehlgeschlagen: ${err.message}`);
+    }
+  }
 
   async function doRestore() {
     const n = await restoreBuiltins();
@@ -141,6 +154,9 @@ export async function moreView() {
       h('h2', null, 'Daten'),
       h('p', { class: 'muted small' }, 'Alle Daten liegen nur auf diesem Gerät. Ein Backup schützt vor Verlust, z. B. wenn du den Browserverlauf löschst.'),
       h('button', { class: 'btn btn-secondary btn-block', onclick: doExport }, icon('download'), 'Backup exportieren (JSON)'),
+      h('button', { class: 'btn btn-secondary btn-block', onclick: () => exportCsv('training') }, icon('download'), 'Trainingsverlauf als CSV'),
+      h('button', { class: 'btn btn-secondary btn-block', onclick: () => exportCsv('body') }, icon('download'), 'Körperdaten als CSV'),
+      h('p', { class: 'muted small' }, 'CSV öffnet sich direkt in Excel, Numbers oder Google Tabellen (eine Zeile pro Satz). JSON ist die vollständige Sicherung zum Wiederherstellen.'),
       h('button', { class: 'btn btn-secondary btn-block', onclick: () => importInput.click() }, icon('upload'), 'Backup importieren'),
       importInput,
       h('button', { class: 'btn btn-ghost btn-block', onclick: doRestore }, icon('repeat'), 'Standardübungen wiederherstellen'),

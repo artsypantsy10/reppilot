@@ -12,11 +12,16 @@ import { exerciseEditView } from './views/exerciseEdit.js';
 import { moreView } from './views/more.js';
 import { trainView } from './views/train.js';
 import { cameraTestView } from './views/cameraTest.js';
+import { statsView } from './views/statsView.js';
+import { exerciseStatsView } from './views/exerciseStats.js';
+import { sessionDetailView } from './views/sessionDetail.js';
+import { bodyView } from './views/body.js';
 import { findActiveSession } from './training.js';
 
 const TABS = [
   { id: 'plan', path: '/plan', label: 'Plan', icon: 'calendar' },
   { id: 'workouts', path: '/workouts', label: 'Workouts', icon: 'list' },
+  { id: 'stats', path: '/stats', label: 'Statistik', icon: 'chart' },
   { id: 'exercises', path: '/exercises', label: 'Übungen', icon: 'dumbbell' },
   { id: 'more', path: '/more', label: 'Mehr', icon: 'more' },
 ];
@@ -29,6 +34,10 @@ route('/exercises/:id', exerciseEditView);
 route('/more', moreView);
 route('/train/:id', trainView);
 route('/camera/:id', cameraTestView);
+route('/stats', statsView);
+route('/stats/exercise/:id', exerciseStatsView);
+route('/history/:id', sessionDetailView);
+route('/body', bodyView);
 
 const viewEl = document.getElementById('view');
 const tabbar = document.getElementById('tabbar');

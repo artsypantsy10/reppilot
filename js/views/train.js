@@ -12,6 +12,8 @@ import { unlockAudio, countdownTick, endSignal, speak, keepScreenOn } from '../d
 import { notFoundView } from './notFound.js';
 import { cameraReady, poseConfigFor } from '../pose/presets.js';
 import { createTracker } from '../pose/tracker.js';
+import { bestValues, e1rm, rebuildRecords, doneSessions, computeRecords, RECORD_TYPES } from '../stats.js';
+import { formatRecordValue } from './exerciseStats.js';
 
 const FIELD_LABELS = { weight: 'Gewicht (kg)', reps: 'Wiederholungen', duration: 'Zeit (Sek.)', distance: 'Distanz (m)' };
 const REST_ADJUST = 15;
@@ -46,6 +48,10 @@ export async function trainView({ id }) {
   let trackerExId = null;
   let camPhase = 'tracking'; // 'tracking' (zählt) | 'confirm' (gezählte Reps prüfen/korrigieren)
   let cameraGranted = await db.getSetting('cameraGranted', false);
+  // Bisherige Bestwerte für die Rekord-Erkennung während des Trainings
+  const bests = await bestValues();
+  const sessionBest = new Map();
+  for (const it of session.items) for (const st of it.sets) if (st.done && st.actual) setRecordCandidates(it, st.actual, false);
 
   // ---------- Speichern ----------
   let chain = Promise.resolve();
@@ -252,6 +258,28 @@ export async function trainView({ id }) {
     renderSet();
   }
 
+  /** Prüft einen Satz auf neue Rekorde. Rückgabe: Liste der übertroffenen Rekordarten. */
+  function setRecordCandidates(item, v, report = true) {
+    const cands = {};
+    if (item.trackingType === 'weight_reps') {
+      if (v.reps > 0 && v.weight) cands.maxWeight = v.weight;
+      const est = e1rm(v.weight, v.reps);
+      if (est) cands.e1rm = est;
+    } else if (item.trackingType === 'reps') cands.maxReps = v.reps;
+    else if (item.trackingType === 'time') cands.maxDuration = v.duration;
+    else if (item.trackingType === 'distance') cands.maxDistance = v.distance;
+    const out = [];
+    for (const [type, val] of Object.entries(cands)) {
+      if (!val) continue;
+      const key = `${item.exerciseId}:${type}`;
+      const prev = Math.max(bests.get(key) ?? -Infinity, sessionBest.get(key) ?? -Infinity);
+      // Nur ein Rekord, wenn es schon einen Vergleichswert gab (erstes Training ist kein Rekord)
+      if (report && bests.has(key) && val > prev) out.push(type);
+      if (val > (sessionBest.get(key) ?? -Infinity)) sessionBest.set(key, val);
+    }
+    return out;
+  }
+
   function supersetLetter(item) {
     if (!item.supersetGroup) return null;
     const groups = [];
@@ -340,6 +368,9 @@ export async function trainView({ id }) {
               h('div', { class: 'muted small' }, 'Als Nächstes'),
               h('strong', null, next.item.exerciseName),
               h('div', null, `${next.text} · ${formatValues(valuesOf(next.set), next.item.trackingType)}`))
+          : null,
+        lastSet?.pr?.length
+          ? h('div', { class: 'pr-banner' }, icon('trophy', 26), h('div', null, h('strong', null, 'Neuer Rekord!'), h('span', null, lastSet.pr.map((t) => RECORD_TYPES[t].label).join(' · '))))
           : null,
         lastSet
           ? h('button', { class: 'last-set-edit', onclick: () => editDoneSet(lastStep) },
@@ -434,6 +465,12 @@ export async function trainView({ id }) {
     set.skipped = false;
     set.completedAt = nowISO();
     set.source = item.mode === 'camera' && camPhase === 'confirm' ? 'camera' : 'manual';
+    set.pr = setRecordCandidates(item, values);
+    if (set.pr.length) {
+      const main = set.pr.includes('maxWeight') ? 'maxWeight' : set.pr[0];
+      toast(`Neuer Rekord! ${RECORD_TYPES[main].label}: ${formatRecordValue(main, values[{ maxWeight: 'weight', maxReps: 'reps', maxDuration: 'duration', maxDistance: 'distance' }[main]] ?? e1rm(values.weight, values.reps))}`);
+      if (settings.speech) setTimeout(() => speak('Neuer Rekord!'), 300);
+    }
     // Geänderte Werte für die folgenden offenen Sätze dieser Übung übernehmen
     for (const f of fieldsFor(item.trackingType)) {
       if (values[f] === before[f]) continue;
@@ -544,7 +581,7 @@ export async function trainView({ id }) {
               const step = st.find((x) => x.key === key);
               const state = s.done ? 'done' : s.skipped ? 'skipped' : key === curKey ? 'current' : 'open';
               return h('button', {
-                class: cls('chip', state),
+                class: cls('chip', state, s.pr?.length && 'pr'),
                 'aria-label': `Satz ${si + 1}, ${state === 'done' ? 'erledigt' : state === 'skipped' ? 'übersprungen' : state === 'current' ? 'aktuell' : 'offen'}`,
                 onclick: async () => {
                   if (s.done) {
@@ -593,6 +630,18 @@ export async function trainView({ id }) {
     notes.value = session.notes || '';
     const apply = h('input', { type: 'checkbox', class: 'switch' });
     const stat = (label, value) => h('div', { class: 'stat' }, h('strong', null, value), h('span', null, label));
+    // Neue Rekorde dieses Trainings (inkl. Volumen und Wdh. gesamt) berechnen
+    const prCard = h('div');
+    doneSessions().then((all) => {
+      const { events } = computeRecords([...all, { ...session, status: 'done' }]);
+      const mine = events.filter((e) => e.sessionId === session.id);
+      if (!mine.length) return;
+      prCard.replaceChildren(h('section', { class: 'card pr-card' },
+        h('h2', null, icon('trophy'), mine.length === 1 ? 'Neuer Rekord' : `${mine.length} neue Rekorde`),
+        h('div', { class: 'pr-list' }, mine.map((e) => h('div', { class: 'pr-row' },
+          h('div', null, h('strong', null, e.exerciseName), h('span', { class: 'muted small' }, RECORD_TYPES[e.type].label)),
+          h('div', { class: 'pr-val' }, h('strong', null, formatRecordValue(e.type, e.value)), h('span', { class: 'muted small' }, `vorher ${formatRecordValue(e.type, e.prev)}`)))))));
+    });
 
     body.replaceChildren(
       h('div', { class: 'summary-screen' },
@@ -604,6 +653,7 @@ export async function trainView({ id }) {
           stat('Volumen', `${Math.round(st.volume).toLocaleString('de-DE')} kg`),
           stat('Wiederholungen', String(st.reps))),
         open ? h('button', { class: 'btn btn-secondary btn-block', onclick: () => { mode = 'set'; render(); } }, icon('chevronLeft'), `Zurück zum Training (${open} offen)`) : null,
+        prCard,
         h('div', { class: 'summary-list' },
           session.items.map((it) =>
             h('div', { class: 'summary-item' },
@@ -625,6 +675,7 @@ export async function trainView({ id }) {
           session.current = null;
           session.notes = notes.value.trim();
           await persist();
+          await rebuildRecords();
           if (apply.checked && (await applyToTemplate(session))) toast('Training gespeichert, Vorgaben aktualisiert');
           else toast('Training gespeichert');
           navigate('/plan', { replace: true });
